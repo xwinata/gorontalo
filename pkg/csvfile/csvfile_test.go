@@ -389,12 +389,12 @@ func assertErr(t *testing.T, err, target error, code string, status int) {
 func TestSentinelErrors(t *testing.T) {
 	t.Run("dir required", func(t *testing.T) {
 		_, err := New(Config{})
-		assertErr(t, err, ErrDirRequired, CodeInvalidConfig, http.StatusBadRequest)
+		assertErr(t, err, ErrDirRequired, CodeInvalidConfig, http.StatusInternalServerError)
 	})
 
 	t.Run("invalid file name", func(t *testing.T) {
 		_, err := New(Config{Dir: t.TempDir(), FileName: "a/b"})
-		assertErr(t, err, ErrInvalidFileName, CodeInvalidConfig, http.StatusBadRequest)
+		assertErr(t, err, ErrInvalidFileName, CodeInvalidConfig, http.StatusInternalServerError)
 	})
 
 	t.Run("file exists", func(t *testing.T) {
@@ -420,7 +420,7 @@ func TestSentinelErrors(t *testing.T) {
 	t.Run("header locked", func(t *testing.T) {
 		w := newWriter(t)
 		_ = w.AddRow("1")
-		assertErr(t, w.SetHeaders("a"), ErrHeaderLocked, CodeInvalidState, http.StatusConflict)
+		assertErr(t, w.SetHeaders("a"), ErrHeaderLocked, CodeInvalidState, http.StatusInternalServerError)
 	})
 
 	t.Run("closed", func(t *testing.T) {
@@ -428,14 +428,14 @@ func TestSentinelErrors(t *testing.T) {
 		if err := w.Finish(); err != nil {
 			t.Fatal(err)
 		}
-		assertErr(t, w.AddRow("1"), ErrClosed, CodeInvalidState, http.StatusConflict)
-		assertErr(t, w.SetHeaders("a"), ErrClosed, CodeInvalidState, http.StatusConflict)
+		assertErr(t, w.AddRow("1"), ErrClosed, CodeInvalidState, http.StatusInternalServerError)
+		assertErr(t, w.SetHeaders("a"), ErrClosed, CodeInvalidState, http.StatusInternalServerError)
 	})
 
 	t.Run("discarded", func(t *testing.T) {
 		w := newWriter(t)
 		_ = w.Close()
-		assertErr(t, w.Finish(), ErrDiscarded, CodeInvalidState, http.StatusConflict)
+		assertErr(t, w.Finish(), ErrDiscarded, CodeInvalidState, http.StatusInternalServerError)
 	})
 
 	t.Run("finish failed", func(t *testing.T) {
@@ -447,7 +447,7 @@ func TestSentinelErrors(t *testing.T) {
 			t.Fatal("expected the first Finish to fail")
 		}
 		assertErr(t, err, fs.ErrClosed, "", 0)
-		assertErr(t, w.Finish(), ErrFinishFailed, CodeInvalidState, http.StatusConflict)
+		assertErr(t, w.Finish(), ErrFinishFailed, CodeInvalidState, http.StatusInternalServerError)
 	})
 }
 

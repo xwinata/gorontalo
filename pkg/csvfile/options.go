@@ -51,7 +51,7 @@ func (c Config) resolved() (resolvedConfig, error) {
 			ErrDirRequired,
 			stderr.WithOptions(stderr.Options{
 				Code:       CodeInvalidConfig,
-				HTTPStatus: http.StatusBadRequest,
+				HTTPStatus: http.StatusInternalServerError,
 			}),
 		)
 	}
@@ -63,7 +63,7 @@ func (c Config) resolved() (resolvedConfig, error) {
 			fmt.Errorf("%w: %q", ErrInvalidFileName, name),
 			stderr.WithOptions(stderr.Options{
 				Code:       CodeInvalidConfig,
-				HTTPStatus: http.StatusBadRequest,
+				HTTPStatus: http.StatusInternalServerError,
 			}),
 		)
 	}

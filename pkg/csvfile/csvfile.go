@@ -28,11 +28,10 @@
 // Errors are *stderr.StdErr values. The cases callers are likely to handle
 // have sentinels (ErrDirRequired, ErrInvalidFileName, ErrFileExists,
 // ErrHeaderLocked, ErrClosed, ErrDiscarded, ErrFinishFailed) that match with
-// errors.Is. Other file system failures keep their underlying cause, so
-// errors.Is(err, fs.ErrNotExist) and similar checks work. The sentinel errors also carry a Code
-// constant and an HTTP status (409 for a taken file name or a call in the
-// wrong state, 400 for a rejected Config). File system failures carry
-// neither; the caller decides how to report them.
+// errors.Is. The sentinel errors also carry a Code constant and an HTTP status
+// (409 for a taken file name, 500 for a rejected Config or a call in the wrong
+// state). Other file system failures carry neither and keep their underlying
+// cause, so errors.Is(err, fs.ErrNotExist) and similar checks work.
 //
 // # Usage
 //
@@ -157,7 +156,7 @@ func (w *Writer) SetHeaders(columns ...string) error {
 			ErrClosed,
 			stderr.WithOptions(stderr.Options{
 				Code:       CodeInvalidState,
-				HTTPStatus: http.StatusConflict,
+				HTTPStatus: http.StatusInternalServerError,
 			}),
 		)
 	}
@@ -166,7 +165,7 @@ func (w *Writer) SetHeaders(columns ...string) error {
 			ErrHeaderLocked,
 			stderr.WithOptions(stderr.Options{
 				Code:       CodeInvalidState,
-				HTTPStatus: http.StatusConflict,
+				HTTPStatus: http.StatusInternalServerError,
 			}),
 		)
 	}
@@ -183,7 +182,7 @@ func (w *Writer) AddRow(fields ...string) error {
 			ErrClosed,
 			stderr.WithOptions(stderr.Options{
 				Code:       CodeInvalidState,
-				HTTPStatus: http.StatusConflict,
+				HTTPStatus: http.StatusInternalServerError,
 			}),
 		)
 	}
@@ -210,7 +209,7 @@ func (w *Writer) Finish() error {
 			ErrDiscarded,
 			stderr.WithOptions(stderr.Options{
 				Code:       CodeInvalidState,
-				HTTPStatus: http.StatusConflict,
+				HTTPStatus: http.StatusInternalServerError,
 			}),
 		)
 	}
@@ -219,7 +218,7 @@ func (w *Writer) Finish() error {
 			ErrFinishFailed,
 			stderr.WithOptions(stderr.Options{
 				Code:       CodeInvalidState,
-				HTTPStatus: http.StatusConflict,
+				HTTPStatus: http.StatusInternalServerError,
 			}),
 		)
 	}

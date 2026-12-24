@@ -7,11 +7,13 @@ import "errors"
 // is a *stderr.StdErr with a stack trace, one of the Code constants and an HTTP
 // status. Where useful the message adds detail after the sentinel text.
 //
-// The HTTP status is 409 (Conflict) for ErrFileExists and for calls made in
-// the wrong Writer state (ErrHeaderLocked, ErrClosed, ErrDiscarded,
-// ErrFinishFailed), and 400 for a rejected Config (ErrDirRequired,
-// ErrInvalidFileName). Other failures, which come from the file system, carry
-// no code and no HTTP status, so the caller decides how to report them.
+// The package does not know whether its inputs came from a client, so each
+// status describes the failure from the package's own point of view: 409
+// (Conflict) for ErrFileExists, a clash with existing state, and 500 for a
+// rejected Config or a call made in the wrong Writer state, both of which are
+// bugs in the calling code. A caller that passes client input can wrap the
+// error with its own status; the outermost status wins. File system failures
+// carry no code and no HTTP status, so the caller decides how to report them.
 var (
 	// ErrDirRequired is returned by New when Config.Dir is empty.
 	ErrDirRequired = errors.New("csvfile: Config.Dir is required")

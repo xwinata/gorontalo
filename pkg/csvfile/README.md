@@ -16,7 +16,7 @@ A Writer ends in one of two ways. Finish flushes and closes the file and keeps i
 
 A Writer is not safe for concurrent use.
 
-Errors are \*stderr.StdErr values. The cases callers are likely to handle have sentinels \(ErrDirRequired, ErrInvalidFileName, ErrFileExists, ErrHeaderLocked, ErrClosed, ErrDiscarded, ErrFinishFailed\) that match with errors.Is. Other file system failures keep their underlying cause, so errors.Is\(err, fs.ErrNotExist\) and similar checks work. The sentinel errors also carry a Code constant and an HTTP status \(409 for a taken file name or a call in the wrong state, 400 for a rejected Config\). File system failures carry neither; the caller decides how to report them.
+Errors are \*stderr.StdErr values. The cases callers are likely to handle have sentinels \(ErrDirRequired, ErrInvalidFileName, ErrFileExists, ErrHeaderLocked, ErrClosed, ErrDiscarded, ErrFinishFailed\) that match with errors.Is. The sentinel errors also carry a Code constant and an HTTP status \(409 for a taken file name, 500 for a rejected Config or a call in the wrong state\). Other file system failures carry neither and keep their underlying cause, so errors.Is\(err, fs.ErrNotExist\) and similar checks work.
 
 ### Usage
 
@@ -84,7 +84,7 @@ const Extension = ".csv"
 
 <a name="ErrDirRequired"></a>Sentinel errors for the failures callers are likely to handle. Every error this package returns for these cases matches the sentinel with errors.Is and is a \*stderr.StdErr with a stack trace, one of the Code constants and an HTTP status. Where useful the message adds detail after the sentinel text.
 
-The HTTP status is 409 \(Conflict\) for ErrFileExists and for calls made in the wrong Writer state \(ErrHeaderLocked, ErrClosed, ErrDiscarded, ErrFinishFailed\), and 400 for a rejected Config \(ErrDirRequired, ErrInvalidFileName\). Other failures, which come from the file system, carry no code and no HTTP status, so the caller decides how to report them.
+The package does not know whether its inputs came from a client, so each status describes the failure from the package's own point of view: 409 \(Conflict\) for ErrFileExists, a clash with existing state, and 500 for a rejected Config or a call made in the wrong Writer state, both of which are bugs in the calling code. A caller that passes client input can wrap the error with its own status; the outermost status wins. File system failures carry no code and no HTTP status, so the caller decides how to report them.
 
 ```go
 var (
@@ -137,7 +137,7 @@ type Config struct {
 ```
 
 <a name="Writer"></a>
-## type [Writer](<https://github.com/xwinata/gorontalo/blob/main/pkg/csvfile/csvfile.go#L76-L87>)
+## type [Writer](<https://github.com/xwinata/gorontalo/blob/main/pkg/csvfile/csvfile.go#L75-L86>)
 
 Writer streams CSV records to a file created by New. Create one with New; the zero value is not usable.
 
@@ -148,7 +148,7 @@ type Writer struct {
 ```
 
 <a name="New"></a>
-### func [New](<https://github.com/xwinata/gorontalo/blob/main/pkg/csvfile/csvfile.go#L91>)
+### func [New](<https://github.com/xwinata/gorontalo/blob/main/pkg/csvfile/csvfile.go#L90>)
 
 ```go
 func New(cfg Config) (*Writer, error)
@@ -157,7 +157,7 @@ func New(cfg Config) (*Writer, error)
 New creates the CSV file described by cfg and returns a Writer positioned after the byte order mark. The caller must end it with Finish or Close.
 
 <a name="Writer.AddRow"></a>
-### func \(\*Writer\) [AddRow](<https://github.com/xwinata/gorontalo/blob/main/pkg/csvfile/csvfile.go#L180>)
+### func \(\*Writer\) [AddRow](<https://github.com/xwinata/gorontalo/blob/main/pkg/csvfile/csvfile.go#L179>)
 
 ```go
 func (w *Writer) AddRow(fields ...string) error
@@ -166,7 +166,7 @@ func (w *Writer) AddRow(fields ...string) error
 AddRow appends one record to the file. The first call also writes the header, if one is set. The fields are copied by the encoder, so the caller may reuse the slice.
 
 <a name="Writer.Close"></a>
-### func \(\*Writer\) [Close](<https://github.com/xwinata/gorontalo/blob/main/pkg/csvfile/csvfile.go#L251>)
+### func \(\*Writer\) [Close](<https://github.com/xwinata/gorontalo/blob/main/pkg/csvfile/csvfile.go#L250>)
 
 ```go
 func (w *Writer) Close() error
@@ -175,7 +175,7 @@ func (w *Writer) Close() error
 Close releases the Writer. If Finish has not succeeded, it abandons the file: it closes it without flushing buffered records and deletes it from disk. After a successful Finish it does nothing and returns nil, so a finished file is never deleted by mistake; this makes "defer w.Close\(\)" safe. It is also safe to call more than once, and a file that is already gone is not an error. Further SetHeaders and AddRow calls fail.
 
 <a name="Writer.Finish"></a>
-### func \(\*Writer\) [Finish](<https://github.com/xwinata/gorontalo/blob/main/pkg/csvfile/csvfile.go#L204>)
+### func \(\*Writer\) [Finish](<https://github.com/xwinata/gorontalo/blob/main/pkg/csvfile/csvfile.go#L203>)
 
 ```go
 func (w *Writer) Finish() error
@@ -184,7 +184,7 @@ func (w *Writer) Finish() error
 Finish completes the file: it writes the header if no row did, flushes buffered records, and closes the file, which stays on disk. Calling it again after a successful Finish returns nil. It returns an error after Close. If Finish itself fails the file is incomplete; Close then deletes it.
 
 <a name="Writer.Path"></a>
-### func \(\*Writer\) [Path](<https://github.com/xwinata/gorontalo/blob/main/pkg/csvfile/csvfile.go#L146>)
+### func \(\*Writer\) [Path](<https://github.com/xwinata/gorontalo/blob/main/pkg/csvfile/csvfile.go#L145>)
 
 ```go
 func (w *Writer) Path() string
@@ -193,7 +193,7 @@ func (w *Writer) Path() string
 Path returns the path of the file. It is valid as soon as New returns.
 
 <a name="Writer.SetHeaders"></a>
-### func \(\*Writer\) [SetHeaders](<https://github.com/xwinata/gorontalo/blob/main/pkg/csvfile/csvfile.go#L154>)
+### func \(\*Writer\) [SetHeaders](<https://github.com/xwinata/gorontalo/blob/main/pkg/csvfile/csvfile.go#L153>)
 
 ```go
 func (w *Writer) SetHeaders(columns ...string) error
