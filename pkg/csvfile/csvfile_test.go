@@ -420,7 +420,13 @@ func TestSentinelErrors(t *testing.T) {
 	t.Run("header locked", func(t *testing.T) {
 		w := newWriter(t)
 		_ = w.AddRow("1")
-		assertErr(t, w.SetHeaders("a"), ErrHeaderLocked, CodeInvalidState, http.StatusInternalServerError)
+		assertErr(
+			t,
+			w.SetHeaders("a"),
+			ErrHeaderLocked,
+			CodeInvalidState,
+			http.StatusInternalServerError,
+		)
 	})
 
 	t.Run("closed", func(t *testing.T) {
