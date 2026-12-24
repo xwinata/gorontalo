@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"errors"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -366,8 +367,9 @@ func TestStreamsWithoutBufferingEverything(t *testing.T) {
 	}
 }
 
-// assertErr checks that err matches target and is a *stderr.StdErr.
-func assertErr(t *testing.T, err, target error) {
+// assertErr checks that err matches target and is a *stderr.StdErr with the
+// given application code and HTTP status ("" and 0 mean none).
+func assertErr(t *testing.T, err, target error, code string, status int) {
 	t.Helper()
 	if !errors.Is(err, target) {
 		t.Fatalf("error = %v, want it to match %v", err, target)
@@ -376,20 +378,23 @@ func assertErr(t *testing.T, err, target error) {
 	if !errors.As(err, &se) {
 		t.Fatalf("error %v is not a *stderr.StdErr", err)
 	}
-	if code := se.Code(); code != "" {
-		t.Errorf("Code = %q, want none: the package leaves codes to the caller", code)
+	if got := se.Code(); got != code {
+		t.Errorf("Code = %q, want %q", got, code)
+	}
+	if got := se.HTTPStatus(); got != status {
+		t.Errorf("HTTPStatus = %d, want %d", got, status)
 	}
 }
 
 func TestSentinelErrors(t *testing.T) {
 	t.Run("dir required", func(t *testing.T) {
 		_, err := New(Config{})
-		assertErr(t, err, ErrDirRequired)
+		assertErr(t, err, ErrDirRequired, CodeInvalidConfig, http.StatusBadRequest)
 	})
 
 	t.Run("invalid file name", func(t *testing.T) {
 		_, err := New(Config{Dir: t.TempDir(), FileName: "a/b"})
-		assertErr(t, err, ErrInvalidFileName)
+		assertErr(t, err, ErrInvalidFileName, CodeInvalidConfig, http.StatusBadRequest)
 	})
 
 	t.Run("file exists", func(t *testing.T) {
@@ -401,7 +406,7 @@ func TestSentinelErrors(t *testing.T) {
 		defer w.Close()
 
 		_, err = New(Config{Dir: dir, FileName: "dup"})
-		assertErr(t, err, ErrFileExists)
+		assertErr(t, err, ErrFileExists, CodeFileExists, http.StatusConflict)
 		if !errors.Is(err, fs.ErrExist) {
 			t.Error("error should also match fs.ErrExist")
 		}
@@ -409,13 +414,13 @@ func TestSentinelErrors(t *testing.T) {
 
 	t.Run("missing dir keeps the underlying cause", func(t *testing.T) {
 		_, err := New(Config{Dir: filepath.Join(t.TempDir(), "nope")})
-		assertErr(t, err, fs.ErrNotExist)
+		assertErr(t, err, fs.ErrNotExist, "", 0)
 	})
 
 	t.Run("header locked", func(t *testing.T) {
 		w := newWriter(t)
 		_ = w.AddRow("1")
-		assertErr(t, w.SetHeaders("a"), ErrHeaderLocked)
+		assertErr(t, w.SetHeaders("a"), ErrHeaderLocked, CodeInvalidState, http.StatusConflict)
 	})
 
 	t.Run("closed", func(t *testing.T) {
@@ -423,14 +428,14 @@ func TestSentinelErrors(t *testing.T) {
 		if err := w.Finish(); err != nil {
 			t.Fatal(err)
 		}
-		assertErr(t, w.AddRow("1"), ErrClosed)
-		assertErr(t, w.SetHeaders("a"), ErrClosed)
+		assertErr(t, w.AddRow("1"), ErrClosed, CodeInvalidState, http.StatusConflict)
+		assertErr(t, w.SetHeaders("a"), ErrClosed, CodeInvalidState, http.StatusConflict)
 	})
 
 	t.Run("discarded", func(t *testing.T) {
 		w := newWriter(t)
 		_ = w.Close()
-		assertErr(t, w.Finish(), ErrDiscarded)
+		assertErr(t, w.Finish(), ErrDiscarded, CodeInvalidState, http.StatusConflict)
 	})
 
 	t.Run("finish failed", func(t *testing.T) {
@@ -441,8 +446,8 @@ func TestSentinelErrors(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected the first Finish to fail")
 		}
-		assertErr(t, err, fs.ErrClosed)
-		assertErr(t, w.Finish(), ErrFinishFailed)
+		assertErr(t, err, fs.ErrClosed, "", 0)
+		assertErr(t, w.Finish(), ErrFinishFailed, CodeInvalidState, http.StatusConflict)
 	})
 }
 

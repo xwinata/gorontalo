@@ -4,10 +4,14 @@ import "errors"
 
 // Sentinel errors for the failures callers are likely to handle. Every error
 // this package returns for these cases matches the sentinel with errors.Is and
-// is a *stderr.StdErr with a stack trace. The package sets no application code
-// or HTTP status; callers that need them can wrap the error again with
-// stderr.Wrap and their own options. Where useful the message adds detail
-// after the sentinel text.
+// is a *stderr.StdErr with a stack trace, one of the Code constants and an HTTP
+// status. Where useful the message adds detail after the sentinel text.
+//
+// The HTTP status is 409 (Conflict) for ErrFileExists and for calls made in
+// the wrong Writer state (ErrHeaderLocked, ErrClosed, ErrDiscarded,
+// ErrFinishFailed), and 400 for a rejected Config (ErrDirRequired,
+// ErrInvalidFileName). Other failures, which come from the file system, carry
+// no code and no HTTP status, so the caller decides how to report them.
 var (
 	// ErrDirRequired is returned by New when Config.Dir is empty.
 	ErrDirRequired = errors.New("csvfile: Config.Dir is required")
@@ -33,4 +37,20 @@ var (
 	// ErrFinishFailed is returned by Finish when an earlier Finish already
 	// failed. Close deletes the incomplete file.
 	ErrFinishFailed = errors.New("csvfile: an earlier Finish failed")
+)
+
+// Application error codes carried by the sentinel errors, readable with
+// (*stderr.StdErr).Code.
+const (
+	// CodeInvalidConfig marks a rejected Config (ErrDirRequired,
+	// ErrInvalidFileName).
+	CodeInvalidConfig = "CSVFILE_INVALID_CONFIG"
+
+	// CodeFileExists marks ErrFileExists.
+	CodeFileExists = "CSVFILE_FILE_EXISTS"
+
+	// CodeInvalidState marks a call that is not allowed in the Writer's
+	// current state (ErrHeaderLocked, ErrClosed, ErrDiscarded,
+	// ErrFinishFailed).
+	CodeInvalidState = "CSVFILE_INVALID_STATE"
 )

@@ -2,6 +2,7 @@ package csvfile
 
 import (
 	"fmt"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"time"
@@ -46,7 +47,13 @@ type resolvedConfig struct {
 // resolved validates c and returns it with defaults applied.
 func (c Config) resolved() (resolvedConfig, error) {
 	if c.Dir == "" {
-		return resolvedConfig{}, stderr.Wrap(ErrDirRequired)
+		return resolvedConfig{}, stderr.Wrap(
+			ErrDirRequired,
+			stderr.WithOptions(stderr.Options{
+				Code:       CodeInvalidConfig,
+				HTTPStatus: http.StatusBadRequest,
+			}),
+		)
 	}
 	rc := resolvedConfig{dir: c.Dir}
 
@@ -54,6 +61,10 @@ func (c Config) resolved() (resolvedConfig, error) {
 	if name != "" && filepath.Base(name) != name {
 		return resolvedConfig{}, stderr.Wrap(
 			fmt.Errorf("%w: %q", ErrInvalidFileName, name),
+			stderr.WithOptions(stderr.Options{
+				Code:       CodeInvalidConfig,
+				HTTPStatus: http.StatusBadRequest,
+			}),
 		)
 	}
 	if len(name) >= len(Extension) &&

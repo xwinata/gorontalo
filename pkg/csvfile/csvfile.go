@@ -29,8 +29,10 @@
 // have sentinels (ErrDirRequired, ErrInvalidFileName, ErrFileExists,
 // ErrHeaderLocked, ErrClosed, ErrDiscarded, ErrFinishFailed) that match with
 // errors.Is. Other file system failures keep their underlying cause, so
-// errors.Is(err, fs.ErrNotExist) and similar checks work. No application code
-// or HTTP status is set; callers choose those.
+// errors.Is(err, fs.ErrNotExist) and similar checks work. The sentinel errors also carry a Code
+// constant and an HTTP status (409 for a taken file name or a call in the
+// wrong state, 400 for a rejected Config). File system failures carry
+// neither; the caller decides how to report them.
 //
 // # Usage
 //
@@ -58,6 +60,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 
@@ -94,7 +97,13 @@ func New(cfg Config) (*Writer, error) {
 	f, err := create(rc)
 	if err != nil {
 		if errors.Is(err, fs.ErrExist) {
-			return nil, stderr.Wrap(fmt.Errorf("%w: %w", ErrFileExists, err))
+			return nil, stderr.Wrap(
+				fmt.Errorf("%w: %w", ErrFileExists, err),
+				stderr.WithOptions(stderr.Options{
+					Code:       CodeFileExists,
+					HTTPStatus: http.StatusConflict,
+				}),
+			)
 		}
 		return nil, stderr.Wrap(err)
 	}
@@ -144,10 +153,22 @@ func (w *Writer) Path() string {
 // Finish or Close.
 func (w *Writer) SetHeaders(columns ...string) error {
 	if w.closed {
-		return stderr.Wrap(ErrClosed)
+		return stderr.Wrap(
+			ErrClosed,
+			stderr.WithOptions(stderr.Options{
+				Code:       CodeInvalidState,
+				HTTPStatus: http.StatusConflict,
+			}),
+		)
 	}
 	if w.rowsStarted {
-		return stderr.Wrap(ErrHeaderLocked)
+		return stderr.Wrap(
+			ErrHeaderLocked,
+			stderr.WithOptions(stderr.Options{
+				Code:       CodeInvalidState,
+				HTTPStatus: http.StatusConflict,
+			}),
+		)
 	}
 	w.header = append([]string(nil), columns...)
 	return nil
@@ -158,7 +179,13 @@ func (w *Writer) SetHeaders(columns ...string) error {
 // may reuse the slice.
 func (w *Writer) AddRow(fields ...string) error {
 	if w.closed {
-		return stderr.Wrap(ErrClosed)
+		return stderr.Wrap(
+			ErrClosed,
+			stderr.WithOptions(stderr.Options{
+				Code:       CodeInvalidState,
+				HTTPStatus: http.StatusConflict,
+			}),
+		)
 	}
 	if err := w.flushHeader(); err != nil {
 		return err
@@ -179,10 +206,22 @@ func (w *Writer) Finish() error {
 		return nil
 	}
 	if w.discarded {
-		return stderr.Wrap(ErrDiscarded)
+		return stderr.Wrap(
+			ErrDiscarded,
+			stderr.WithOptions(stderr.Options{
+				Code:       CodeInvalidState,
+				HTTPStatus: http.StatusConflict,
+			}),
+		)
 	}
 	if w.closed {
-		return stderr.Wrap(ErrFinishFailed)
+		return stderr.Wrap(
+			ErrFinishFailed,
+			stderr.WithOptions(stderr.Options{
+				Code:       CodeInvalidState,
+				HTTPStatus: http.StatusConflict,
+			}),
+		)
 	}
 	w.closed = true
 
